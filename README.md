@@ -5,6 +5,12 @@
   </picture>
 </h1>
 
+> **JanemCraft fork** · Based on [ScottSchneck/block-party v1.9.3](https://github.com/ScottSchneck/block-party/tree/0df05bd318c343ef90ed6d503b8dfa00271b649b).
+> Use an existing HTTPS reverse proxy and your own domain per Bedrock world
+> while keeping the built-in console list. The changes are opt-in.
+> [Why we forked, setup, limits and upstream updates (RU)](docs/janemcraft.md).
+> The upstream installation instructions below use upstream images. Build this branch to use the changes.
+
 A free, open-source, all-in-one panel for running Minecraft (Bedrock and
 Java) and Hytale servers at home. One container runs your servers, a web panel
 for desktop and phone, a tiny DNS server, and a console server list so Xbox,
