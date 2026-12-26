@@ -26,6 +26,8 @@ import (
 
 // Options configures a Manager.
 type Options struct {
+	// HTTPSRoutes is keyed by server ID and is immutable after startup.
+	HTTPSRoutes map[string]HTTPSRoute
 	DataDir     string        // usually /data
 	DownloadAPI string        // Mojang's download list; DefaultDownloadAPI if empty
 	HTTPClient  *http.Client  // for downloads; a default if nil
@@ -453,9 +455,10 @@ func (m *Manager) Get(id string) (*Server, bool) {
 
 // Joinable is one of the panel's servers, for the console menu.
 type Joinable struct {
-	Name    string
-	Port    int
-	Running bool
+	HTTPSRoute HTTPSRoute
+	Name       string
+	Port       int
+	Running    bool
 	// NetherNetPort is where consoles joining over NetherNet go, when it
 	// isn't Port (a Java server's Geyser: see NetherNetPort).
 	NetherNetPort int
@@ -496,6 +499,7 @@ func (m *Manager) Joinable() []Joinable {
 			j.GeyserSignalingPort = s.GeyserSignalingPort()
 		} else {
 			j.Bedrock = true
+			j.HTTPSRoute = st.HTTPSRoute
 			j.LANVisible = s.LANVisible()
 			j.LANPort = s.LANPort()
 		}

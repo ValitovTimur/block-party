@@ -81,8 +81,14 @@ func main() {
 	notifier := notify.New(notify.Options{DataDir: cfg.DataDir})
 	var off *offsite.Manager // set below; new backups are copied off-site
 
+	routes, err := servers.ParseHTTPSRoutes(os.Getenv("BEDROCK_HTTPS_ROUTES"), os.Getenv("BEDROCK_PROXY_AUTO_UDP"))
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "setup problem:", err)
+		os.Exit(2)
+	}
 	mgr := servers.New(servers.Options{
-		Notify: notifier.Send,
+		HTTPSRoutes: routes,
+		Notify:      notifier.Send,
 		BackupMade: func() {
 			if off != nil {
 				off.Soon()
@@ -169,7 +175,7 @@ func main() {
 		if joins.Host() != "" || joins.OutsideHost() != "" {
 			for _, j := range mgr.Joinable() {
 				switch {
-				case j.Bedrock && j.Running:
+				case j.Bedrock && j.Running && j.HTTPSRoute.Host == "":
 					targets[servers.SignalingFrontPort(j.Port)] = j.Port
 				case j.Running && j.GeyserSignalingPort > 0:
 					targets[servers.SignalingFrontPort(j.Port)] = j.GeyserSignalingPort
@@ -191,7 +197,11 @@ func main() {
 		for _, j := range mgr.Joinable() {
 			p := serverlist.PanelServer{Name: j.Name, Port: j.Port, Running: j.Running, NetherNetPort: j.NetherNetPort,
 				LANVisible: j.LANVisible && j.Bedrock, Players: j.Players, LANPort: j.LANPort}
-			if fp := servers.SignalingFrontPort(j.Port); (j.Bedrock || j.GeyserSignalingPort > 0) && front.Ready(fp) {
+			if r := j.HTTPSRoute; j.Bedrock && r.Host != "" {
+				// Split DNS can point the same host at a local or public proxy.
+				// Keep p.Port unchanged for player tracking and access checks.
+				p.HTTPSHost, p.OutsideHTTPSHost, p.HTTPSPort = r.Host, r.Host, r.Port
+			} else if fp := servers.SignalingFrontPort(j.Port); (j.Bedrock || j.GeyserSignalingPort > 0) && front.Ready(fp) {
 				p.HTTPSHost, p.OutsideHTTPSHost, p.HTTPSPort = joins.Host(), joins.OutsideHost(), fp
 			}
 			out = append(out, p)
@@ -302,6 +312,14 @@ func main() {
 	}
 
 	cfg.OnPick = func(gamertag, xuid string, verified bool, address string, port uint16) {
+		if len(routes) != 0 {
+			for _, j := range mgr.Joinable() {
+				if j.Bedrock && j.Port == int(port) && address != "" && j.HTTPSRoute.Host == address {
+					mgr.NoteMenuPick(j.Port, gamertag, xuid, verified)
+					return
+				}
+			}
+		}
 		if address == cfg.ListIP.String() || (address != "" && (address == joins.Host() || address == joins.OutsideHost())) ||
 			(cfg.PublicIP.IsValid() && address == cfg.PublicIP.String()) ||
 			(out.Info().Host != "" && address == out.Info().Host) ||

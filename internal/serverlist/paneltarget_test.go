@@ -2,6 +2,16 @@ package serverlist
 
 import "testing"
 
+func TestExternalHTTPSPort(t *testing.T) {
+	p := PanelServer{Name: "Survival", Port: 19134, Running: true, HTTPSHost: "mc.example.org", OutsideHTTPSHost: "mc.example.org", HTTPSPort: 443}
+	for _, outside := range []bool{false, true} {
+		got := panelTarget(p, "192.0.2.1", outside)
+		if got.Port != 19134 || got.NetherNetPort != 443 || got.Address != "mc.example.org" {
+			t.Errorf("outside=%v: %+v", outside, got)
+		}
+	}
+}
+
 // With HTTPS signaling set up, consoles at home go to the server by name on
 // the front's port; the server's own port stays the same (it's how a pick
 // is matched to the server). Consoles outside keep the address.

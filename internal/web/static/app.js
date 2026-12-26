@@ -3471,14 +3471,21 @@ function inviteText(v, name) {
   if (v.java) lines.push("On a PC or Mac with Minecraft: Java Edition:", ...javaLines.map((l) => l && "  " + l));
   lines.push(v.java ? "On a phone, tablet or Windows (Minecraft Bedrock): go to Play, then Servers, then Add Server, and type"
     : "On a PC, phone or tablet: open Minecraft, go to Play, then Servers, then Add Server, and type",
-    `  Server address: ${v.address}`, `  Port: ${v.bedrockPort || v.port}`, "");
+    `  Server address: ${v.address}`, v.externalProxy && v.bedrockPort === 443
+      ? "  Try the default port first. If that fails, set the port to 443."
+      : `  Port: ${v.bedrockPort || v.port}`, "");
   lines.push("On an Xbox, PlayStation or Switch (they can't type an address):");
   if (v.xboxGamertag) {
     lines.push(`  1. In Minecraft, go to Play, then Friends, then Add Friend, and add ${v.xboxGamertag}.`,
       "     (It accepts friend requests within a few minutes.)",
       `  2. "${v.listName || "Server List"}" then shows under Joinable Friends. Join it.`,
       `  3. A list of servers appears. Pick "${name}".`, "");
-    lines.push("Older Minecraft (before 26.62) can also join through DNS:");
+    if (!v.externalProxy) lines.push("Older Minecraft (before 26.62) can also join through DNS:");
+  }
+  if (v.externalProxy) {
+    if (!v.xboxGamertag) lines.push("  Ask the host to set up the Xbox Friends tab first.");
+    lines.push("Send me your gamertag first so I can put you on the allowlist.");
+    return lines.join("\n");
   }
   if (v.consoles && v.consoleDNS) {
     if (!v.xboxGamertag) lines.push("  (This works on Minecraft before 26.62 only.)");
@@ -3559,14 +3566,24 @@ function renderOverviewOutside(v, id) {
   $("ov-outside-problem").hidden = true;
   $("ov-invite-box").hidden = true;
   if (!v) { $("ov-outside-text").textContent = "Couldn't load this."; $("ov-outside-actions").replaceChildren(); return; }
-  if (!v.enabled) {
+  if (v.externalProxy) {
+    const status = !v.enabled ? "Friends outside is off." : v.open && v.reached
+      ? "Listed for friends outside." : "Hidden from the outside server list.";
+    $("ov-outside-text").replaceChildren("External HTTPS proxy ", el("b", { class: "mono" }, `${v.address}:${v.bedrockPort}`),
+      ". ", status, v.autoUDP ? " BDS selects UDP ports." : " Fixed UDP range.",
+      " Manage public access at the proxy. The server list switch cannot close that route.");
+    if (!v.enabled) {
+      if (me.owner) actions.push(el("a", { href: "#/outside" }, "Set up outside access"));
+      $("ov-outside-actions").replaceChildren(...actions);
+      return;
+    }
+  } else if (!v.enabled) {
     $("ov-outside-text").replaceChildren(...(me.owner
       ? ["Friends who don't live here can't join yet. ", el("a", { href: "#/outside" }, "Set up outside access")]
       : ["Friends who don't live here can't join yet. Ask ", ownerName(), " to turn on outside access."]));
     $("ov-outside-actions").replaceChildren();
     return;
-  }
-  if (v.open) {
+  } else if (v.open) {
     $("ov-outside-text").replaceChildren(v.reached ? "Open: friends on the allowlist can join from anywhere at " : "Marked open, but friends can't join right now. Address: ",
       el("b", { class: "mono" }, `${v.address}:${v.port}`), ".");
   } else {
@@ -3575,7 +3592,7 @@ function renderOverviewOutside(v, id) {
   const notes = [];
   if (v.problem) notes.push(`It can't be reached while ${v.problem}. Turn it back on (Players or Settings tab).`);
   if (v.open && v.shared) notes.push("Your internet provider (or a second router) shares this home's address, so friends can't reach it. See Friends outside the house.");
-  if (v.open && !v.problem && !v.opened && me.owner) {
+  if (v.open && !v.problem && !v.opened && !v.externalProxy && me.owner) {
     const fw = (v.forwards || []).join(", ");
     notes.push(v.upnp && v.portError
       ? `The router didn't open port ${v.port}: ${v.portError}. Forward ${fw} to this panel by hand.`
@@ -3585,7 +3602,9 @@ function renderOverviewOutside(v, id) {
   $("ov-outside-problem").textContent = note;
   $("ov-outside-problem").hidden = !note;
   if (care) {
-    actions.push(btn(v.open ? "Close to friends outside" : "Open to friends outside", async (ev) => {
+    const outsideLabel = v.externalProxy ? (v.open ? "Hide from outside list" : "Show on outside list")
+      : (v.open ? "Close to friends outside" : "Open to friends outside");
+    actions.push(btn(outsideLabel, async (ev) => {
       const b = ev.currentTarget;
       if (!v.open && !confirm(`Open ${s ? s.name : "this server"} to friends outside the house?\n\nOnly players on its allowlist can join, and their Xbox sign-in is checked.`)) return;
       b.disabled = true;

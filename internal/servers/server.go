@@ -45,16 +45,17 @@ type Player struct {
 
 // Status is a snapshot of a server for the web page.
 type Status struct {
-	ID        string   `json:"id"`
-	Name      string   `json:"name"`
-	Type      string   `json:"type"`
-	Version   string   `json:"version"`
-	Port      int      `json:"port"`
-	State     State    `json:"state"`
-	Message   string   `json:"message,omitempty"`
-	Players   []Player `json:"players"`
-	AutoStart bool     `json:"autoStart"`
-	Preview   bool     `json:"preview,omitempty"`
+	HTTPSRoute HTTPSRoute `json:"-"`
+	ID         string     `json:"id"`
+	Name       string     `json:"name"`
+	Type       string     `json:"type"`
+	Version    string     `json:"version"`
+	Port       int        `json:"port"`
+	State      State      `json:"state"`
+	Message    string     `json:"message,omitempty"`
+	Players    []Player   `json:"players"`
+	AutoStart  bool       `json:"autoStart"`
+	Preview    bool       `json:"preview,omitempty"`
 	// Waiting is how many players tried to join but aren't on the allowlist.
 	Waiting int `json:"waiting"`
 	// LastBackup is when the newest backup was made (only filled in by List).
@@ -223,6 +224,9 @@ func (s *Server) Status() Status {
 		Port: s.meta.Port, State: s.state, Message: s.message, AutoStart: s.meta.AutoStart,
 		Players: []Player{}, Preview: s.meta.Preview, Waiting: len(s.attempts),
 		Outside: s.meta.Outside, LANVisible: s.lanVisibleLocked(), LANShown: s.lanPort > 0 && s.state == StateRunning, HoldVersion: s.meta.HoldVersion, Hours: s.hoursStatusLocked(time.Now()),
+	}
+	if !s.isJava() && !s.isHytale() {
+		st.HTTPSRoute = s.m.opts.HTTPSRoutes[s.meta.ID]
 	}
 	if s.isJava() {
 		st.Build, st.MemoryMB = s.meta.Build, s.meta.MemoryMB
@@ -1152,7 +1156,19 @@ func (s *Server) applyPanelProperties(fresh bool) error {
 		}
 		ports += fmt.Sprintf(",%s:%d-%d:%d-%d", ip, first, last, first, last)
 	}
-	p.set("server-udp-ports", ports)
+	if route := s.m.opts.HTTPSRoutes[s.meta.ID]; route.Host != "" && route.AutoUDP {
+		// Let BDS choose ephemeral ports and advertise its own candidates.
+		// Remove active entries only, preserving Mojang's commented examples.
+		kept := p.lines[:0]
+		for _, line := range p.lines {
+			if key, _, ok := splitProperty(line); !ok || key != "server-udp-ports" {
+				kept = append(kept, line)
+			}
+		}
+		p.lines = kept
+	} else {
+		p.set("server-udp-ports", ports)
+	}
 	if strings.Join(p.lines, "\n") == before {
 		return nil
 	}

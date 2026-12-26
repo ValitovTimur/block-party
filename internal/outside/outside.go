@@ -60,8 +60,9 @@ type Server struct {
 	NetherNetPort int
 	// Bedrock: a Bedrock server. NetherNet signaling is TCP on its port,
 	// gameplay UDP on UDPPorts (first and last); RakNet is UDP on its port.
-	Bedrock  bool
-	UDPPorts [2]int
+	Bedrock       bool
+	ExternalProxy bool // signaling and firewall policy managed by the operator
+	UDPPorts      [2]int
 	// SignalingPort, when set, is the panel's HTTPS signaling in front of a
 	// Bedrock server (TCP), which consoles on 26.70+ join through.
 	SignalingPort int
@@ -84,6 +85,9 @@ func (s Server) Forwards() []Port {
 			add(s.NetherNetPort, "UDP")
 		}
 	case s.Bedrock:
+		if s.ExternalProxy {
+			return nil
+		}
 		add(s.Port, "UDP")
 		add(s.Port, "TCP")
 		add(s.SignalingPort, "TCP")

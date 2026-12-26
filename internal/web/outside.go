@@ -61,7 +61,7 @@ func OutsideServers(mgr *servers.Manager, signalingPort func(port int) int) func
 				continue
 			}
 			s := outsideServer(st)
-			if s.Bedrock && signalingPort != nil {
+			if s.Bedrock && !s.ExternalProxy && signalingPort != nil {
 				s.SignalingPort = signalingPort(st.Port)
 			}
 			if st.Outside {
@@ -87,6 +87,7 @@ func outsideServer(st servers.Status) outside.Server {
 	default:
 		first, last := servers.BedrockUDPPorts(st.Port)
 		s.Bedrock, s.UDPPorts = true, [2]int{first, last}
+		s.ExternalProxy = st.HTTPSRoute.Host != ""
 	}
 	return s
 }
@@ -148,13 +149,15 @@ func (s *Server) checkOutside(w http.ResponseWriter, r *http.Request) {
 
 // serverOutsideView is what a server's page shows about friends outside.
 type serverOutsideView struct {
-	Open     bool   `json:"open"`    // marked open
-	Reached  bool   `json:"reached"` // and nothing stops it
-	Problem  string `json:"problem,omitempty"`
-	Enabled  bool   `json:"enabled"` // outside access is on in the panel
-	Address  string `json:"address,omitempty"`
-	Port     int    `json:"port"`
-	Consoles bool   `json:"consoles"`
+	ExternalProxy bool   `json:"externalProxy,omitempty"`
+	AutoUDP       bool   `json:"autoUDP,omitempty"`
+	Open          bool   `json:"open"`    // marked open
+	Reached       bool   `json:"reached"` // and nothing stops it
+	Problem       string `json:"problem,omitempty"`
+	Enabled       bool   `json:"enabled"` // outside access is on in the panel
+	Address       string `json:"address,omitempty"`
+	Port          int    `json:"port"`
+	Consoles      bool   `json:"consoles"`
 	// ConsoleDNS is the address friends' consoles use as their DNS.
 	ConsoleDNS string `json:"consoleDNS,omitempty"`
 	// XboxGamertag is the panel's Xbox account friends' consoles add to join
@@ -192,6 +195,9 @@ func (s *Server) outsideView(srv *servers.Server, st outside.Status) serverOutsi
 	v.BedrockPort = ss.Port
 	if v.JavaConsoles {
 		v.BedrockPort = servers.GeyserNetherNetPort(ss.Port)
+	} else if r := ss.HTTPSRoute; r.Host != "" && !v.Java && !v.Hytale {
+		v.ExternalProxy, v.AutoUDP = true, r.AutoUDP
+		v.Address, v.BedrockPort = r.Host, r.Port
 	}
 	// The address consoles outside use as their DNS: where the address
 	// friends use leads (it's never a home address; see outside).
@@ -224,7 +230,7 @@ func (s *Server) outsideView(srv *servers.Server, st outside.Status) serverOutsi
 			v.PortError = p.Error
 		}
 	}
-	v.Opened = opened == len(need)
+	v.Opened = !v.ExternalProxy && opened == len(need)
 	return v
 }
 
