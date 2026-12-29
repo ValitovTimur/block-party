@@ -48,7 +48,7 @@ func handleSession(cfg *Config, l *minecraft.Listener, conn *minecraft.Conn, tra
 	}
 	log.Info("console connected to the server list",
 		"from", remoteIP(conn.RemoteAddr()),
-		"xuid", ident.XUID,
+		"hasXUID", ident.XUID != "",
 		"signedIn", signedIn,
 		"device", deviceName(client.DeviceOS),
 		"gameVersion", client.GameVersion,
@@ -180,6 +180,9 @@ func handleSession(cfg *Config, l *minecraft.Listener, conn *minecraft.Conn, tra
 					name, xuid = check.Name, check.XUID
 				}
 				cfg.OnPick(name, xuid, check.Verified, target.Address, target.Port)
+			}
+			if g := cfg.JoinGateway; g != nil && strings.HasPrefix(transport, "NetherNet") {
+				g.pick(id, conn.RemoteAddr(), check, target.Address, int(target.Port))
 			}
 			if err := conn.WritePacket(&packet.Transfer{Address: target.Address, Port: port}); err != nil {
 				log.Warn("could not send the transfer", "error", err)

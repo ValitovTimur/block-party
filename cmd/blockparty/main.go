@@ -122,6 +122,33 @@ func main() {
 		slog.Error("could not read the servers folder", "error", err)
 		os.Exit(1)
 	}
+	if id := strings.TrimSpace(os.Getenv("BEDROCK_JOIN_GATEWAY")); id != "" {
+		route, ok := routes[id]
+		if !ok || !cfg.NetherNet {
+			slog.Error("BEDROCK_JOIN_GATEWAY requires a server ID in BEDROCK_HTTPS_ROUTES and NetherNet")
+			os.Exit(2)
+		}
+		var until time.Time
+		if raw := strings.TrimSpace(os.Getenv("BEDROCK_JOIN_PROBE_UNTIL")); raw != "" {
+			until, err = time.Parse(time.RFC3339, raw)
+			if err != nil {
+				slog.Error("BEDROCK_JOIN_PROBE_UNTIL requires an RFC3339 timestamp")
+				os.Exit(2)
+			}
+		}
+		cfg.JoinGateway = serverlist.NewJoinGateway(route.Host, func() int {
+			s, ok := mgr.Get(id)
+			if !ok {
+				return 0
+			}
+			st := s.Status()
+			if st.State != servers.StateRunning || st.HTTPSRoute != route || st.Port == cfg.ListPort {
+				return 0
+			}
+			return st.Port
+		}, until)
+		slog.Info("Bedrock join gateway", "server", id, "host", route.Host, "probeUntil", until)
+	}
 	// Off-site copies of the backups.
 	off = offsite.New(offsite.Options{
 		DataDir: cfg.DataDir,

@@ -110,6 +110,10 @@ type Config struct {
 	// Xbox sign-in was checked.
 	OnPick func(gamertag, xuid string, verified bool, address string, port uint16)
 
+	// JoinGateway optionally forwards the configured proxy host's signaling
+	// to one existing BDS. LAN discovery and other hostnames stay on the menu.
+	JoinGateway *JoinGateway
+
 	MenuTitle string
 	// ListName and ListSubtitle are what consoles show for the list under
 	// Friends → LAN Games (and on the featured-server tile).
