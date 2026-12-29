@@ -6,8 +6,10 @@
 </h1>
 
 > **JanemCraft fork** · Based on [ScottSchneck/block-party v1.9.3](https://github.com/ScottSchneck/block-party/tree/0df05bd318c343ef90ed6d503b8dfa00271b649b).
-> Use an existing HTTPS reverse proxy and your own domain per Bedrock world
-> while keeping the built-in console list. The changes are opt-in.
+> Set `BEDROCK_SHARED_HTTPS=mc.example.org:443` to route all running Bedrock
+> worlds through the built-in menu and one reverse proxy rule. Creating,
+> renaming or deleting a world needs no DNS or proxy edit. Opt-in only.
+> Direct HTTPS clients can see all running Bedrock names. Keep allowlists enabled.
 > [Как запустить форк, настроить NPM и проверить переход из меню](docs/run-fork-ru.md) ·
 > [Исходная схема по домену на мир и обновление из upstream](docs/janemcraft.md).
 > The upstream installation instructions below use upstream images. Build this branch to use the changes.
