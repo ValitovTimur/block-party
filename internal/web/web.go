@@ -217,6 +217,8 @@ func (s *Server) routes() http.Handler {
 		files.ServeHTTP(w, r)
 	}))
 	mux.HandleFunc("GET /api/info", s.info)
+	mux.HandleFunc("GET /api/seed-previews", s.seedPreviews)
+	mux.HandleFunc("GET /api/seed-previews/{image}", s.seedPreviews)
 	mux.HandleFunc("GET /api/servers", s.listServers)
 	mux.HandleFunc("POST /api/servers", s.createServer)
 	mux.HandleFunc("POST /api/servers/{id}/{action}", s.serverAction)

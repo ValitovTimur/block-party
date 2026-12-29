@@ -2,8 +2,8 @@
 
 // Bedrock's Seed Templates, documented at https://minecraft.wiki/w/Seed_templates.
 // Keep the seed as text all the way to Go. Many values exceed Number.MAX_SAFE_INTEGER.
-(() => {
-  const templates = [
+const seedGallery = (() => {
+  const builtIn = [
     ["Deep Dark", "-6778246788154565662", "Тёмные глубины"],
     ["Mangrove Swamp", "8531363911024590720", "Мангровое болото"],
     ["Snowy Village", "-321707274", "Снежная деревня"],
@@ -32,6 +32,9 @@
     ["Pale Garden", "3515201313347228787", "Бледный сад"],
     ["Lush Caves", "-1597699456", "Пышные пещеры"],
   ].map(([name, seed, ru]) => ({ name, seed, ru }));
+  // Added in 26.70. This card has no bundled illustration.
+  const iceCave = { name: "Ice Cave", seed: "6549320255851000375", ru: "Ледяная пещера" };
+  let templates = builtIn;
   const byID = id => document.getElementById(id);
   const input = byID("add-seed");
   const picker = byID("seed-picker");
@@ -40,6 +43,10 @@
   const browse = byID("browse-seeds");
   const reset = byID("reset-seed");
   const note = byID("seed-note");
+  const detail = byID("seed-detail");
+  const previews = new Map();
+  let matches = [];
+  let current;
   const ru = /^ru\b/i.test(navigator.language);
   if (ru) {
     input.labels[0].textContent = "Сид мира";
@@ -50,7 +57,10 @@
     byID("close-seeds").setAttribute("aria-label", "Закрыть шаблоны");
     search.placeholder = "Название или сид";
     search.setAttribute("aria-label", "Поиск шаблона");
-    picker.querySelector("p").textContent = "Иллюстрации показывают тип местности. Точка появления зависит от версии Bedrock.";
+    byID("seed-detail-close").setAttribute("aria-label", "Закрыть просмотр");
+    byID("seed-detail-choose").textContent = "Выбрать сид";
+    byID("seed-prev").setAttribute("aria-label", "Предыдущий шаблон");
+    byID("seed-next").setAttribute("aria-label", "Следующий шаблон");
     byID("seed-empty").textContent = "Попробуй другое название или номер сида.";
   }
   const hint = note.textContent;
@@ -59,35 +69,135 @@
   const title = t => ru ? t.ru : t.name;
   const normalize = s => s.trim().toLowerCase().replaceAll("ё", "е");
 
+  function sourceNote() {
+    const text = ru ? "Превью Bedrock" : "Bedrock previews";
+    const fallback = ru ? "Авторские иллюстрации" : "Artist illustrations";
+    const info = ru ? "Точка появления зависит от версии игры." : "Your spawn may vary with the game version.";
+    byID("seed-source").textContent = (previews.size ? text + " · " + previews.size + "/" + templates.length : fallback) + ". " + info;
+    browse.textContent = ru ? "Все шаблоны (" + templates.length + ")" : "Browse all " + templates.length + " templates";
+  }
+
+  // Only request a site's private images after opening the authenticated add form.
+  async function loadPreviews() {
+    let files;
+    try { files = await api("/api/seed-previews"); } catch { files = []; }
+    previews.clear();
+    for (const t of [...builtIn, iceCave]) {
+      const file = [t.seed + ".png", t.seed + ".jpg"].find(f => Array.isArray(files) && files.includes(f));
+      if (file) previews.set(t.seed, "/api/seed-previews/" + file);
+    }
+    templates = previews.has(iceCave.seed) ? [...builtIn, iceCave] : builtIn;
+    sourceNote();
+    update();
+    if (picker.open && !detail.open) showResults();
+    if (detail.open) refreshPhotos();
+  }
+
+  function refreshPhotos() {
+    for (const img of document.querySelectorAll("img[data-seed]")) {
+      const t = templates.find(item => item.seed === img.dataset.seed);
+      if (!t) continue;
+      const large = img.parentElement === byID("seed-detail-photo");
+      if (previews.has(t.seed) !== img.classList.contains("seed-original")) img.replaceWith(photo(t, large));
+    }
+  }
+
+  function photo(t, large = false) {
+    const img = document.createElement("img");
+    img.dataset.seed = t.seed;
+    img.alt = large ? title(t) : "";
+    const url = previews.get(t.seed);
+    if (large) {
+      byID("seed-detail-credit").textContent = url ? "Minecraft Bedrock · Mojang" :
+        (ru ? "Авторская иллюстрация" : "Artist illustration");
+      const original = byID("seed-original-link");
+      original.hidden = !url;
+      if (url) original.href = url;
+      else original.removeAttribute("href");
+    }
+    if (url) {
+      img.className = "seed-original";
+      img.addEventListener("error", () => {
+        if (previews.get(t.seed) !== url || !img.isConnected) return;
+        previews.delete(t.seed);
+        if (t === iceCave) {
+          if (current === t) detail.close();
+          templates = builtIn;
+          update();
+          if (picker.open) showResults();
+        }
+        sourceNote();
+        refreshPhotos();
+      }, {once: true});
+    }
+    if (!large) img.loading = "lazy";
+    img.src = url ? url + (large ? "" : "?size=tile") :
+      "seeds/" + t.name.toLowerCase().replaceAll(" ", "-") + ".png";
+    return img;
+  }
+
+  function choose(t) {
+    if (detail.open) detail.close();
+    if (picker.open) picker.close();
+    input.value = t.seed;
+    update();
+    byID("seed-shortcuts").querySelector('[aria-pressed="true"]')?.focus({ preventScroll: true });
+  }
+
+  function preview(t) {
+    current = t;
+    byID("seed-detail-name").textContent = title(t);
+    byID("seed-detail-number").textContent = t.seed;
+    byID("seed-detail-photo").replaceChildren(photo(t, true));
+    byID("seed-position").textContent = (matches.indexOf(t) + 1) + " / " + matches.length;
+    byID("seed-prev").disabled = byID("seed-next").disabled = matches.length < 2;
+    if (!detail.open) detail.showModal();
+  }
+
+  function step(delta) {
+    preview(matches[(matches.indexOf(current) + delta + matches.length) % matches.length]);
+  }
+  byID("seed-prev").addEventListener("click", () => step(-1));
+  byID("seed-next").addEventListener("click", () => step(1));
+  byID("seed-detail-close").addEventListener("click", () => detail.close());
+  byID("seed-detail-choose").addEventListener("click", () => choose(current));
+  detail.addEventListener("keydown", event => {
+    if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
+      event.preventDefault();
+      step(event.key === "ArrowRight" ? 1 : -1);
+    }
+  });
+
   function tile(t, full) {
     const button = document.createElement("button");
     button.type = "button";
     button.className = "seed-tile";
     button.title = [t.name, t.seed].join(" · ");
     button.setAttribute("aria-pressed", String(t.seed === input.value.trim()));
-    const image = document.createElement("img");
-    image.alt = "";
-    image.src = "seeds/" + t.name.toLowerCase().replaceAll(" ", "-") + ".png";
     const caption = document.createElement("span");
     caption.textContent = title(t);
+    caption.dataset.art = ru ? "Рисунок" : "Art";
     if (full) {
       const code = document.createElement("small");
       code.textContent = t.seed;
       caption.append(code);
     }
-    button.append(image, caption);
-    button.addEventListener("click", () => {
-      if (picker.open) picker.close();
-      input.value = t.seed;
-      update();
-      if (!full) byID("seed-shortcuts").querySelector('[aria-pressed="true"]').focus({ preventScroll: true });
-    });
-    return button;
+    button.append(photo(t), caption);
+    button.addEventListener("click", () => choose(t));
+    if (!full) return button;
+    const card = document.createElement("div");
+    card.className = "seed-card";
+    const zoom = byID("seed-zoom-button").content.firstElementChild.cloneNode(true);
+    zoom.title = (ru ? "Увеличить · " : "Enlarge · ") + title(t);
+    zoom.setAttribute("aria-label", zoom.title);
+    zoom.addEventListener("click", () => preview(t));
+    card.append(button, zoom);
+    return card;
   }
 
   function showResults() {
     const query = normalize(search.value);
-    const matches = templates.filter(t => normalize(t.name + " " + t.ru + " " + t.seed).includes(query));
+    matches = templates.filter(t => normalize(t.name + " " + t.ru + " " + t.seed).includes(query));
     results.replaceChildren(...matches.map(t => tile(t, true)));
     results.scrollTop = 0;
     byID("seed-empty").hidden = matches.length > 0;
@@ -110,7 +220,7 @@
     byID("seed-shortcuts").replaceChildren(...list.map(t => tile(t, false)));
   }
 
-  browse.textContent = ru ? "Все шаблоны (" + templates.length + ")" : "Browse all " + templates.length + " templates";
+  if (ru) byID("seed-original-link").textContent = "Открыть оригинал ↗";
   browse.addEventListener("click", () => {
     search.value = "";
     showResults();
@@ -126,9 +236,12 @@
     input.focus();
   });
   input.form.addEventListener("reset", () => {
+    detail.close();
     picker.close();
     queueMicrotask(update);
   });
-  window.addEventListener("hashchange", () => picker.close());
+  window.addEventListener("hashchange", () => { detail.close(); picker.close(); });
+  sourceNote();
   update();
+  return { loadPreviews };
 })();

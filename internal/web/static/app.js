@@ -504,6 +504,7 @@ function route() {
     $("add-owner").value = me.owner ? settings.ownerGamertag || "" : "";
     $("add-kid-note").hidden = me.owner;
     showEdition();
+    seedGallery.loadPreviews();
     $("add-name").focus();
   }
   if (next === "people") loadPeople();

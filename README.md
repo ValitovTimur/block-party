@@ -11,8 +11,12 @@
 > renaming or deleting a world needs no DNS or proxy edit. Opt-in only.
 > Direct HTTPS clients can see all running Bedrock names. Keep allowlists enabled.
 >
-> When creating a Bedrock server, choose from 27 illustrated seed templates,
+> When creating a Bedrock server, pick one of 27 illustrated seed templates,
 > enter a numeric seed or leave the field blank for a random world.
+> [Private previews](docs/run-fork-ru.md#превью-шаблонов-bedrock) in
+> `$DATA_DIR/seed-previews/<seed>.png` or `.jpg` replace the illustrations.
+> Add the Ice Cave preview to enable the 28th template. Use the magnifier
+> to browse full-size images with the arrow keys before choosing a seed.
 > Set the game mode, difficulty, flat terrain, starting map, bonus chest,
 > coordinates, game rules and optional experiments before the first launch.
 > These settings apply once to a new world. The gallery works offline.
