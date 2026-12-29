@@ -1,5 +1,9 @@
 # JanemCraft · Block Party с собственным доменом
 
+Здесь описана исходная статическая схема. Для проверки одного входа через
+Block Party откройте [запуск форка и настройку NPM](run-fork-ru.md).
+Используйте только один из двух вариантов правил на каждом Proxy Host.
+
 За основу взяли [ScottSchneck/block-party v1.9.3](https://github.com/ScottSchneck/block-party/tree/0df05bd318c343ef90ed6d503b8dfa00271b649b).
 Сохранили исходную историю, лицензию и путь Go-модуля. Изменения живут в ветке
 `janemcraft`. [Сравнение с исходной версией](https://github.com/ValitovTimur/block-party/compare/0df05bd318c343ef90ed6d503b8dfa00271b649b...janemcraft).
