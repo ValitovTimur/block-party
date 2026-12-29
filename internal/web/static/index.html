@@ -174,19 +174,23 @@
         <label id="add-owner-label">Your gamertag
           <input id="add-owner" maxlength="32" placeholder="Optional: you'll be on the allowlist and an operator" autocomplete="off">
         </label>
-        <div id="bedrock-seeds">
-          <div class="seed-heading">
-            <label for="add-seed">World seed</label>
-            <button type="button" id="browse-seeds" aria-haspopup="dialog" aria-controls="seed-picker">Browse templates</button>
+        <fieldset id="bedrock-world">
+          <div id="world-general" class="world-grid"></div>
+          <div id="bedrock-seeds">
+            <div class="seed-heading">
+              <label for="add-seed">World seed</label>
+              <button type="button" id="browse-seeds" aria-haspopup="dialog" aria-controls="seed-picker">Browse templates</button>
+            </div>
+            <div id="seed-shortcuts" class="seed-grid"></div>
+            <div class="row">
+              <input id="add-seed" class="grow" type="text" autocomplete="off" spellcheck="false"
+                     placeholder="Leave blank for a random seed" aria-describedby="seed-note">
+              <button type="button" id="reset-seed" hidden>Clear</button>
+            </div>
+            <p id="seed-note" class="small muted" aria-live="polite">Choose a template or enter a seed number.</p>
           </div>
-          <div id="seed-shortcuts" class="seed-grid"></div>
-          <div class="row">
-            <input id="add-seed" class="grow" type="text" autocomplete="off" spellcheck="false"
-                   placeholder="Leave blank for a random seed" aria-describedby="seed-note">
-            <button type="button" id="reset-seed" hidden>Clear</button>
-          </div>
-          <p id="seed-note" class="small muted" aria-live="polite">Choose a template or enter a seed number.</p>
-        </div>
+          <div id="world-options"></div>
+        </fieldset>
         <div id="add-java-type" class="java-type" hidden>
           <label>Server type
             <select id="add-loader">
@@ -1469,6 +1473,7 @@
   <p id="seed-empty" role="status" hidden>No matches. Try another name or seed.</p>
 </dialog>
 <script src="seeds.js"></script>
+<script src="world.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

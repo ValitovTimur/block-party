@@ -607,6 +607,57 @@ label.button { margin: 0; }
 /* ---- Deleting servers ---- */
 .danger-zone { border-color: var(--bad-line); }
 
+/* New Bedrock world */
+#bedrock-world { margin: 0 0 18px; }
+.world-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 24px; align-items: center; }
+.world-field { margin: 0; min-width: 0; padding: 8px 0; font-size: 14px; }
+.world-field select, .world-field input { width: 100%; }
+.world-field input[type=range] { accent-color: var(--accent); padding: 0; margin: 0; cursor: pointer; }
+.world-value { float: right; color: var(--accent); font-variant-numeric: tabular-nums; }
+.world-basics { border-top: 1px solid var(--line); padding: 6px 0 10px; }
+label.world-switch {
+  display: flex; justify-content: space-between; align-items: center; margin: 0;
+  min-height: 46px; gap: 10px; padding: 7px 0; cursor: pointer; font-size: 14px;
+}
+.world-switch small { display: block; font-size: 12px; line-height: 1.4; margin-top: 3px; }
+.world-switch input[type=checkbox] {
+  appearance: none; flex: none; position: relative; width: 38px; height: 22px; min-height: 0;
+  margin: 0; padding: 0; border-radius: 20px; border: 1px solid var(--line-strong);
+  background: var(--panel-2); cursor: pointer;
+}
+.world-switch input::before {
+  content: ""; position: absolute; width: 14px; height: 14px; left: 3px; top: 3px;
+  border-radius: 50%; background: var(--muted);
+}
+.world-switch input[type=checkbox]:checked { background: var(--accent); border-color: var(--accent); }
+.world-switch input:checked::before { left: 19px; background: var(--on-accent); }
+@media (forced-colors: active) {
+  .world-switch input[type=checkbox] { appearance: auto; }
+  .world-switch input::before { display: none; }
+}
+.world-grid label:has(:disabled) { opacity: .52; cursor: default; }
+.world-grid input:disabled { cursor: default; }
+.world-hint { grid-column: 1/-1; margin: 0 0 10px; line-height: 1.45; font-size: 13px; }
+.world-hint:not(.muted) { color: var(--warn); }
+.world-group { border-top: 1px solid var(--line); }
+.world-group:last-child { border-bottom: 1px solid var(--line); }
+.world-group summary { font-size: 14px; font-weight: 600; cursor: pointer; padding: 13px 0; }
+.world-group summary::marker { color: var(--muted); }
+.world-group summary:hover { color: var(--link); }
+.world-group > .world-grid { padding: 0 0 10px; }
+.world-count { margin-left: 12px; color: var(--accent); font-size: 12px; font-weight: 500; }
+.world-subset { grid-column: 1/-1; margin: 0; }
+.world-tick-note { font-size: 13px; }
+@media (max-width: 640px) {
+  .world-grid { grid-template-columns: minmax(0,1fr); gap: 0 10px; }
+  #world-general { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #world-general select { font-size: 13px; padding-left: 6px; padding-right: 22px; background-position: right 6px center; }
+  .world-count:not(:empty) { display: block; margin: 4px 0 0 16px; }
+}
+@media (max-width: 359px) {
+  #world-general { grid-template-columns: minmax(0, 1fr); }
+}
+
 /* Bedrock seed templates */
 #bedrock-seeds { margin: 0 0 14px; }
 .seed-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }

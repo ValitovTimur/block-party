@@ -121,7 +121,8 @@ type Meta struct {
 	Created time.Time `json:"created"`
 	// Kept across failed downloads until the first successful properties write.
 	// nil asks Bedrock to pick a random seed. Zero is an explicit choice.
-	PendingSeed *int64 `json:"pendingSeed,string,omitempty"`
+	PendingSeed  *int64        `json:"pendingSeed,string,omitempty"`
+	PendingWorld *BedrockWorld `json:"pendingWorld,omitempty"`
 	// AutoStart is true while the owner wants the server running: it's set
 	// by Start and cleared by Stop, so servers that were running come back
 	// after the container restarts.
@@ -527,7 +528,23 @@ func (m *Manager) Create(name string, preview bool, extra ...string) (Status, er
 
 // CreateBedrock is Create with an optional seed for the initial world.
 func (m *Manager) CreateBedrock(name string, preview bool, seed *int64, extra ...string) (Status, error) {
+	return m.CreateBedrockWorld(name, preview, seed, nil, extra...)
+}
+
+// CreateBedrockWorld applies the optional settings once, before the first launch.
+func (m *Manager) CreateBedrockWorld(name string, preview bool, seed *int64, world *BedrockWorld, extra ...string) (Status, error) {
+	if world != nil {
+		if err := world.Validate(); err != nil {
+			return Status{}, err
+		}
+	}
 	return m.createWith(TypeBedrock, name, preview, 0, extra, func(meta *Meta) {
+		if world != nil {
+			meta.PendingWorld = world.clone()
+			if seed == nil && world.needsLevel() {
+				seed = randomWorldSeed()
+			}
+		}
 		if seed != nil {
 			value := *seed
 			meta.PendingSeed = &value

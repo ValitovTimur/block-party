@@ -388,17 +388,18 @@ func (s *Server) listServers(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) createServer(w http.ResponseWriter, r *http.Request) {
 	var req struct {
-		Name       string `json:"name"`
-		Preview    bool   `json:"preview"`
-		Seed       string `json:"seed"` // Decimal text keeps all 64 bits intact in browsers.
-		AcceptEULA bool   `json:"acceptEula"`
-		Owner      string `json:"ownerGamertag"`
-		Edition    string `json:"edition"`  // "bedrock" (default), "java" or "hytale"
-		JavaName   string `json:"javaName"` // Java: the adder's Minecraft Java username
-		MemoryMB   int    `json:"memoryMB"`
-		Loader     string `json:"loader"`  // Java: paper (default), purpur, vanilla, fabric, forge, neoforge
-		Version    string `json:"version"` // Java: a Minecraft version ("" for the newest)
-		Modpack    string `json:"modpack"` // Java: a Modrinth modpack's project ID (owner only)
+		Name       string                `json:"name"`
+		Preview    bool                  `json:"preview"`
+		Seed       string                `json:"seed"` // Decimal text keeps all 64 bits intact in browsers.
+		World      *servers.BedrockWorld `json:"world"`
+		AcceptEULA bool                  `json:"acceptEula"`
+		Owner      string                `json:"ownerGamertag"`
+		Edition    string                `json:"edition"`  // "bedrock" (default), "java" or "hytale"
+		JavaName   string                `json:"javaName"` // Java: the adder's Minecraft Java username
+		MemoryMB   int                   `json:"memoryMB"`
+		Loader     string                `json:"loader"`  // Java: paper (default), purpur, vanilla, fabric, forge, neoforge
+		Version    string                `json:"version"` // Java: a Minecraft version ("" for the newest)
+		Modpack    string                `json:"modpack"` // Java: a Modrinth modpack's project ID (owner only)
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&req); err != nil {
 		writeError(w, http.StatusBadRequest, errors.New("bad request"))
@@ -412,6 +413,16 @@ func (s *Server) createServer(w http.ResponseWriter, r *http.Request) {
 	if !req.AcceptEULA {
 		writeError(w, http.StatusBadRequest, errors.New("accept the Minecraft EULA to download the server"))
 		return
+	}
+	if req.World != nil {
+		if req.Edition != "" && req.Edition != servers.TypeBedrock {
+			writeError(w, http.StatusBadRequest, errors.New("world options are for Bedrock only"))
+			return
+		}
+		if err := req.World.Validate(); err != nil {
+			writeError(w, http.StatusBadRequest, err)
+			return
+		}
 	}
 	var seed *int64
 	if raw := strings.TrimSpace(req.Seed); raw != "" {
@@ -487,7 +498,7 @@ func (s *Server) createServer(w http.ResponseWriter, r *http.Request) {
 			extra = append(extra, gt) // someone else's: just this server
 		}
 	}
-	st, err := s.mgr.CreateBedrock(req.Name, req.Preview, seed, extra...)
+	st, err := s.mgr.CreateBedrockWorld(req.Name, req.Preview, seed, req.World, extra...)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, err)
 		return

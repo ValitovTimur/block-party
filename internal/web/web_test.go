@@ -19,7 +19,7 @@ import (
 
 const testPassword = "correct horse battery"
 
-func TestBedrockSeedRequest(t *testing.T) {
+func TestBedrockWorldRequest(t *testing.T) {
 	s, _ := newTestServer(t)
 	defer s.mgr.StopAll()
 	h := s.routes()
@@ -30,6 +30,21 @@ func TestBedrockSeedRequest(t *testing.T) {
 		`"seed":"23\nallow-list=false"`,
 		`"seed":"23","edition":"java"`,
 		`"seed":"23","edition":"hytale"`,
+		`"world":{},"edition":"java"`,
+		`"world":{},"edition":"hytale"`,
+		`"world":{"difficulty":"hard\nallow-list=false"}`,
+		`"world":{"gameMode":"spectator"}`,
+		`"world":{"spawnRadius":129}`,
+		`"world":{"tickDistance":3}`,
+		`"world":{"sleepingPercentage":-1}`,
+		`"world":{"cheats":true,"randomTickSpeed":4097}`,
+		`"world":{"hardcore":true,"difficulty":"hard","startingMap":true}`,
+		`"world":{"hardcore":true,"difficulty":"hard","cheats":true}`,
+		`"world":{"alwaysDay":true}`,
+		`"world":{"rules":{"keepinventory":true}}`,
+		`"world":{"rules":{"RandomSeed":true}}`,
+		`"world":{"experiments":["unknown"]}`,
+		`"world":{"unknown":true}`,
 	} {
 		body := `{"name":"Rejected","acceptEula":true,"ownerGamertag":"Changed",` + opts + `}`
 		if w := call(h, "POST", "/api/servers", body, ownerCookie(s)); w.Code != http.StatusBadRequest {
@@ -37,9 +52,10 @@ func TestBedrockSeedRequest(t *testing.T) {
 		}
 	}
 	if len(s.mgr.List()) != 0 || s.mgr.Settings().OwnerGamertag != "" {
-		t.Fatal("invalid seed changed server list or settings")
+		t.Fatal("invalid world options changed server list or settings")
 	}
-	w := call(h, "POST", "/api/servers", `{"name":"Test","acceptEula":true,"seed":"-9223372036854775808"}`, ownerCookie(s))
+	w := call(h, "POST", "/api/servers", `{"name":"Test","acceptEula":true,"seed":"-9223372036854775808",
+		"world":{"bonusChest":true,"startingMap":true,"rules":{"showcoordinates":true}}}`, ownerCookie(s))
 	if w.Code != http.StatusAccepted {
 		t.Fatalf("seeded server: %d %s", w.Code, w.Body)
 	}

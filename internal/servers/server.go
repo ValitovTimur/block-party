@@ -516,8 +516,8 @@ func (s *Server) startLocked() error {
 		_ = os.Chmod(bin, 0o755)
 		s.lanPort = s.lanPortForStartLocked()
 		if err := s.applyPanelProperties(false); err != nil {
-			if s.meta.PendingSeed != nil {
-				return s.failLocked("Couldn't set the world seed: " + err.Error())
+			if s.meta.PendingSeed != nil || s.meta.PendingWorld != nil {
+				return s.failLocked("Couldn't configure the new world: " + err.Error())
 			}
 			s.addLineLocked("[Panel] Couldn't update server.properties: " + err.Error())
 		}
@@ -1105,10 +1105,17 @@ func (s *Server) install(update bool) error {
 		return err
 	}
 	s.mu.Lock()
+	configuringWorld := s.meta.PendingWorld != nil
 	err = s.applyPanelProperties(!update)
 	s.mu.Unlock()
 	if err != nil {
 		return fmt.Errorf("couldn't set up server.properties: %w", err)
+	}
+	// Persist consumption before the first launch, including a retried install.
+	if configuringWorld {
+		if err := s.saveMeta(); err != nil {
+			return err
+		}
 	}
 	_ = os.Remove(s.incompleteMarker())
 	s.say("Bedrock " + version + " is installed.")
@@ -1141,6 +1148,13 @@ func (s *Server) applyPanelProperties(fresh bool) error {
 	}
 	if s.meta.PendingSeed != nil {
 		p.set("level-seed", fmt.Sprint(*s.meta.PendingSeed))
+	}
+	world := s.meta.PendingWorld
+	if world != nil {
+		if err := world.Validate(); err != nil {
+			return err
+		}
+		world.configure(p)
 	}
 	p.set("server-port", fmt.Sprint(s.meta.Port))
 	p.set("server-portv6", fmt.Sprint(s.meta.PortV6))
@@ -1182,8 +1196,14 @@ func (s *Server) applyPanelProperties(fresh bool) error {
 			return err
 		}
 	}
-	if s.meta.PendingSeed != nil {
+	if world != nil && world.needsLevel() {
+		if err := s.createLevel(p, world, s.meta.PendingSeed); err != nil {
+			return err
+		}
+	}
+	if s.meta.PendingSeed != nil || world != nil {
 		s.meta.PendingSeed = nil
+		s.meta.PendingWorld = nil
 		s.saveMetaLater()
 	}
 	return nil

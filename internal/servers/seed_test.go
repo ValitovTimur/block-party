@@ -60,7 +60,8 @@ func TestBedrockSeedRetry(t *testing.T) {
 		t.Fatal(err)
 	}
 	value := int64(8531363911024590720)
-	st, err := m.CreateBedrock("Swamp", false, &value)
+	world := worldRequest(t, `{"startingMap":true}`)
+	st, err := m.CreateBedrockWorld("Swamp", false, &value, world)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -79,5 +80,9 @@ func TestBedrockSeedRetry(t *testing.T) {
 	}
 	if !strings.Contains(readFile(t, filepath.Join(s.dir(), "server.properties")), "level-seed=8531363911024590720\n") {
 		t.Error("lost the seed when retrying the download")
+	}
+	data := readInitialWorld(t, filepath.Join(s.dir(), "worlds", "Bedrock level", "level.dat"))
+	if data["RandomSeed"] != value || data["startWithMapEnabled"] != byte(1) {
+		t.Error("lost world options when retrying the download")
 	}
 }

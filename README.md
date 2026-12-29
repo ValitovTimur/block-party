@@ -13,7 +13,9 @@
 >
 > When creating a Bedrock server, choose from 27 illustrated seed templates,
 > enter a numeric seed or leave the field blank for a random world.
-> The gallery works offline and is independent of the proxy settings.
+> Set the game mode, difficulty, flat terrain, starting map, bonus chest,
+> coordinates, game rules and optional experiments before the first launch.
+> These settings apply once to a new world. The gallery works offline.
 >
 > [Как запустить форк, настроить NPM и проверить переход из меню](docs/run-fork-ru.md) ·
 > [Исходная схема по домену на мир и обновление из upstream](docs/janemcraft.md).

@@ -40,10 +40,23 @@
   const browse = byID("browse-seeds");
   const reset = byID("reset-seed");
   const note = byID("seed-note");
+  const ru = /^ru\b/i.test(navigator.language);
+  if (ru) {
+    input.labels[0].textContent = "Сид мира";
+    input.placeholder = "Пустое поле — случайный сид";
+    note.textContent = "Выбери шаблон или введи число.";
+    reset.textContent = "Сбросить";
+    byID("seed-title").textContent = "Шаблоны Bedrock";
+    byID("close-seeds").setAttribute("aria-label", "Закрыть шаблоны");
+    search.placeholder = "Название или сид";
+    search.setAttribute("aria-label", "Поиск шаблона");
+    picker.querySelector("p").textContent = "Иллюстрации показывают тип местности. Точка появления зависит от версии Bedrock.";
+    byID("seed-empty").textContent = "Попробуй другое название или номер сида.";
+  }
   const hint = note.textContent;
   const featured = ["Cherry Grove", "Snowy Village", "Survival Island", "Jagged Peaks"]
     .map(name => templates.find(t => t.name === name));
-  const title = t => /^ru\b/i.test(navigator.language) ? t.ru : t.name;
+  const title = t => ru ? t.ru : t.name;
   const normalize = s => s.trim().toLowerCase().replaceAll("ё", "е");
 
   function tile(t, full) {
@@ -85,18 +98,19 @@
     const chosen = templates.find(t => t.seed === value);
     let error = "";
     if (value && (!/^[+-]?\d{1,19}$/.test(value) || BigInt.asIntN(64, BigInt(value)) !== BigInt(value))) {
-      error = "Enter a whole number from −9223372036854775808 to 9223372036854775807.";
+      error = ru ? "Введи целое число от −9223372036854775808 до 9223372036854775807." :
+        "Enter a whole number from −9223372036854775808 to 9223372036854775807.";
     }
     input.setCustomValidity(error);
     input.setAttribute("aria-invalid", String(!!error));
     reset.hidden = !input.value;
     note.classList.toggle("error", !!error);
-    note.textContent = error || (chosen ? title(chosen) : value ? "Custom seed" : hint);
+    note.textContent = error || (chosen ? title(chosen) : value ? (ru ? "Свой сид" : "Custom seed") : hint);
     const list = chosen && !featured.includes(chosen) ? [chosen, ...featured.slice(0, 3)] : featured;
     byID("seed-shortcuts").replaceChildren(...list.map(t => tile(t, false)));
   }
 
-  browse.textContent = "Browse all " + templates.length + " templates";
+  browse.textContent = ru ? "Все шаблоны (" + templates.length + ")" : "Browse all " + templates.length + " templates";
   browse.addEventListener("click", () => {
     search.value = "";
     showResults();
