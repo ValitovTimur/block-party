@@ -174,6 +174,19 @@
         <label id="add-owner-label">Your gamertag
           <input id="add-owner" maxlength="32" placeholder="Optional: you'll be on the allowlist and an operator" autocomplete="off">
         </label>
+        <div id="bedrock-seeds">
+          <div class="seed-heading">
+            <label for="add-seed">World seed</label>
+            <button type="button" id="browse-seeds" aria-haspopup="dialog" aria-controls="seed-picker">Browse templates</button>
+          </div>
+          <div id="seed-shortcuts" class="seed-grid"></div>
+          <div class="row">
+            <input id="add-seed" class="grow" type="text" autocomplete="off" spellcheck="false"
+                   placeholder="Leave blank for a random seed" aria-describedby="seed-note">
+            <button type="button" id="reset-seed" hidden>Clear</button>
+          </div>
+          <p id="seed-note" class="small muted" aria-live="polite">Choose a template or enter a seed number.</p>
+        </div>
         <div id="add-java-type" class="java-type" hidden>
           <label>Server type
             <select id="add-loader">
@@ -1445,6 +1458,17 @@
     <a href="#/account" data-nav="account"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c1-4 4-6 8-6s7 2 8 6"></path></svg><span id="tab-user">Account</span></a>
   </nav>
 </div>
+<dialog id="seed-picker" aria-labelledby="seed-title">
+  <div class="seed-heading">
+    <h2 id="seed-title">Bedrock seed templates</h2>
+    <button id="close-seeds" type="button" aria-label="Close templates">×</button>
+  </div>
+  <input id="seed-search" type="search" aria-label="Find a template" placeholder="Search by name or seed" autocomplete="off" autofocus>
+  <p class="muted small">Illustrations show the theme. Your exact spawn may vary with the Bedrock version.</p>
+  <div id="seed-results" class="seed-grid"></div>
+  <p id="seed-empty" role="status" hidden>No matches. Try another name or seed.</p>
+</dialog>
+<script src="seeds.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

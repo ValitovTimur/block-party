@@ -119,6 +119,9 @@ type Meta struct {
 	Port    int       `json:"port"`
 	PortV6  int       `json:"portV6"`
 	Created time.Time `json:"created"`
+	// Kept across failed downloads until the first successful properties write.
+	// nil asks Bedrock to pick a random seed. Zero is an explicit choice.
+	PendingSeed *int64 `json:"pendingSeed,string,omitempty"`
 	// AutoStart is true while the owner wants the server running: it's set
 	// by Start and cleared by Stop, so servers that were running come back
 	// after the container restarts.
@@ -519,7 +522,17 @@ var errNameInvalid = errors.New("give the server a name of 1 to 40 characters")
 // The owner's gamertag (a panel setting) and any gamertags passed in extra
 // are put on the new server's allowlist and made operators.
 func (m *Manager) Create(name string, preview bool, extra ...string) (Status, error) {
-	return m.create(TypeBedrock, name, preview, 0, extra)
+	return m.CreateBedrock(name, preview, nil, extra...)
+}
+
+// CreateBedrock is Create with an optional seed for the initial world.
+func (m *Manager) CreateBedrock(name string, preview bool, seed *int64, extra ...string) (Status, error) {
+	return m.createWith(TypeBedrock, name, preview, 0, extra, func(meta *Meta) {
+		if seed != nil {
+			value := *seed
+			meta.PendingSeed = &value
+		}
+	})
 }
 
 // JavaChoice is what kind of Java server to make: the type (Paper if

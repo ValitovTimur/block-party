@@ -390,6 +390,7 @@ func (s *Server) createServer(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Name       string `json:"name"`
 		Preview    bool   `json:"preview"`
+		Seed       string `json:"seed"` // Decimal text keeps all 64 bits intact in browsers.
 		AcceptEULA bool   `json:"acceptEula"`
 		Owner      string `json:"ownerGamertag"`
 		Edition    string `json:"edition"`  // "bedrock" (default), "java" or "hytale"
@@ -411,6 +412,19 @@ func (s *Server) createServer(w http.ResponseWriter, r *http.Request) {
 	if !req.AcceptEULA {
 		writeError(w, http.StatusBadRequest, errors.New("accept the Minecraft EULA to download the server"))
 		return
+	}
+	var seed *int64
+	if raw := strings.TrimSpace(req.Seed); raw != "" {
+		if req.Edition != "" && req.Edition != servers.TypeBedrock {
+			writeError(w, http.StatusBadRequest, errors.New("world seed templates are for Bedrock only"))
+			return
+		}
+		value, err := strconv.ParseInt(raw, 10, 64)
+		if err != nil {
+			writeError(w, http.StatusBadRequest, errors.New("enter a whole number between -9223372036854775808 and 9223372036854775807 or leave the seed blank"))
+			return
+		}
+		seed = &value
 	}
 	if req.Edition == servers.TypeHytale {
 		st, err := s.mgr.CreateHytale(req.Name, req.MemoryMB)
@@ -473,7 +487,7 @@ func (s *Server) createServer(w http.ResponseWriter, r *http.Request) {
 			extra = append(extra, gt) // someone else's: just this server
 		}
 	}
-	st, err := s.mgr.Create(req.Name, req.Preview, extra...)
+	st, err := s.mgr.CreateBedrock(req.Name, req.Preview, seed, extra...)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, err)
 		return

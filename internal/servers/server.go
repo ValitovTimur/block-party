@@ -516,6 +516,9 @@ func (s *Server) startLocked() error {
 		_ = os.Chmod(bin, 0o755)
 		s.lanPort = s.lanPortForStartLocked()
 		if err := s.applyPanelProperties(false); err != nil {
+			if s.meta.PendingSeed != nil {
+				return s.failLocked("Couldn't set the world seed: " + err.Error())
+			}
 			s.addLineLocked("[Panel] Couldn't update server.properties: " + err.Error())
 		}
 		cmd = exec.Command(bin)
@@ -1136,6 +1139,9 @@ func (s *Server) applyPanelProperties(fresh bool) error {
 	if fresh {
 		p.set("server-name", s.meta.Name)
 	}
+	if s.meta.PendingSeed != nil {
+		p.set("level-seed", fmt.Sprint(*s.meta.PendingSeed))
+	}
 	p.set("server-port", fmt.Sprint(s.meta.Port))
 	p.set("server-portv6", fmt.Sprint(s.meta.PortV6))
 	// Only one program can answer LAN searches (port 7551): the console
@@ -1171,8 +1177,14 @@ func (s *Server) applyPanelProperties(fresh bool) error {
 	} else {
 		p.set("server-udp-ports", ports)
 	}
-	if strings.Join(p.lines, "\n") == before {
-		return nil
+	if strings.Join(p.lines, "\n") != before {
+		if err := p.write(path); err != nil {
+			return err
+		}
 	}
-	return p.write(path)
+	if s.meta.PendingSeed != nil {
+		s.meta.PendingSeed = nil
+		s.saveMetaLater()
+	}
+	return nil
 }

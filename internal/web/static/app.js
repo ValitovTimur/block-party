@@ -1341,6 +1341,7 @@ $("add-form").addEventListener("submit", async (ev) => {
       modpack: loader === "modpack" ? modpackChoice.id : "",
     } : {
       name: $("add-name").value,
+      seed: $("add-seed").value.trim(),
       ownerGamertag: $("add-owner").value.trim(),
       acceptEula: $("add-eula").checked,
     });
@@ -2624,6 +2625,7 @@ function editionChoice() {
 function showEdition() {
   const edition = editionChoice();
   const java = edition === "java", hytale = edition === "hytale";
+  $("bedrock-seeds").hidden = $("add-seed").disabled = java || hytale;
   $("add-owner-label").hidden = java || hytale;
   $("add-java-label").hidden = !java;
   $("add-java-type").hidden = !java;

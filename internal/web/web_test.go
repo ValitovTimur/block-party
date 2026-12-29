@@ -19,6 +19,32 @@ import (
 
 const testPassword = "correct horse battery"
 
+func TestBedrockSeedRequest(t *testing.T) {
+	s, _ := newTestServer(t)
+	defer s.mgr.StopAll()
+	h := s.routes()
+	for _, opts := range []string{
+		`"seed":8531363911024590720`,
+		`"seed":"9223372036854775808"`,
+		`"seed":"-9223372036854775809"`,
+		`"seed":"23\nallow-list=false"`,
+		`"seed":"23","edition":"java"`,
+		`"seed":"23","edition":"hytale"`,
+	} {
+		body := `{"name":"Rejected","acceptEula":true,"ownerGamertag":"Changed",` + opts + `}`
+		if w := call(h, "POST", "/api/servers", body, ownerCookie(s)); w.Code != http.StatusBadRequest {
+			t.Errorf("expected 400 for %s, got %d", opts, w.Code)
+		}
+	}
+	if len(s.mgr.List()) != 0 || s.mgr.Settings().OwnerGamertag != "" {
+		t.Fatal("invalid seed changed server list or settings")
+	}
+	w := call(h, "POST", "/api/servers", `{"name":"Test","acceptEula":true,"seed":"-9223372036854775808"}`, ownerCookie(s))
+	if w.Code != http.StatusAccepted {
+		t.Fatalf("seeded server: %d %s", w.Code, w.Body)
+	}
+}
+
 // testCookies holds each test server's signed-in session.
 var testCookies sync.Map
 

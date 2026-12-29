@@ -10,6 +10,11 @@
 > worlds through the built-in menu and one reverse proxy rule. Creating,
 > renaming or deleting a world needs no DNS or proxy edit. Opt-in only.
 > Direct HTTPS clients can see all running Bedrock names. Keep allowlists enabled.
+>
+> When creating a Bedrock server, choose from 27 illustrated seed templates,
+> enter a numeric seed or leave the field blank for a random world.
+> The gallery works offline and is independent of the proxy settings.
+>
 > [Как запустить форк, настроить NPM и проверить переход из меню](docs/run-fork-ru.md) ·
 > [Исходная схема по домену на мир и обновление из upstream](docs/janemcraft.md).
 > The upstream installation instructions below use upstream images. Build this branch to use the changes.
