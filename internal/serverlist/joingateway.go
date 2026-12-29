@@ -21,10 +21,10 @@ import (
 	"github.com/pion/sdp/v3"
 )
 
-// JoinGateway is a single, fixed destination during the measurement phase.
-// No client input or diagnostic result controls the destination. The manager
-// resolves the configured server ID afresh, including after stop/deletion.
+// JoinGateway serves either the original fixed destination or the shared
+// menu. Only the manager can supply destinations.
 type JoinGateway struct {
+	shared    *sharedRouter
 	host      string
 	port      func() int
 	until     time.Time
@@ -62,7 +62,7 @@ func (g *JoinGateway) digest(kind, value string) (out [32]byte) {
 const pickLifetime = 90 * time.Second
 
 func (g *JoinGateway) pick(session uint64, addr net.Addr, check signIn, host string, port int) {
-	if !time.Now().Before(g.until) || !strings.EqualFold(host, g.host) || port != g.port() {
+	if g.shared != nil || !time.Now().Before(g.until) || !strings.EqualFold(host, g.host) || port != g.port() {
 		return
 	}
 	p := joinPick{session: session, at: time.Now()}
@@ -92,13 +92,17 @@ func (g *JoinGateway) pick(session uint64, addr net.Addr, check signIn, host str
 }
 
 func (g *JoinGateway) wrap(menu http.Handler) http.Handler {
+	return g.wrapMenu(menu, menu)
+}
+
+func (g *JoinGateway) wrapMenu(otherHosts, menu http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		host := r.Host
 		if h, _, err := net.SplitHostPort(host); err == nil {
 			host = h
 		}
 		if !strings.EqualFold(host, g.host) {
-			menu.ServeHTTP(w, r)
+			otherHosts.ServeHTTP(w, r)
 			return
 		}
 		id, post := strings.CutPrefix(r.URL.Path, "/v1/join/")
@@ -117,11 +121,7 @@ func (g *JoinGateway) wrap(menu http.Handler) http.Handler {
 			http.NotFound(w, r)
 			return
 		}
-		port := g.port()
-		if port < 1 || port > 65535 {
-			w.WriteHeader(http.StatusServiceUnavailable)
-			return
-		}
+		w.Header().Set("Cache-Control", "no-store")
 		ctx, cancel := context.WithTimeout(r.Context(), 25*time.Second)
 		defer cancel()
 		var body []byte
@@ -138,7 +138,36 @@ func (g *JoinGateway) wrap(menu http.Handler) http.Handler {
 				return
 			}
 			body = b
-			g.observe(id, body)
+			_ = http.NewResponseController(w).SetReadDeadline(time.Time{})
+		}
+		var port int
+		if g.shared != nil {
+			if post {
+				if _, err := strconv.ParseUint(id, 10, 64); err != nil {
+					w.WriteHeader(http.StatusBadRequest)
+					return
+				}
+				p, status := g.claim(ctx, id, body)
+				if status != 0 {
+					w.WriteHeader(status)
+					return
+				}
+				port = p
+			}
+			if port == 0 {
+				r.Body = io.NopCloser(bytes.NewReader(body))
+				menu.ServeHTTP(w, r)
+				return
+			}
+		} else {
+			port = g.port()
+			if post {
+				g.observe(id, body)
+			}
+		}
+		if port < 1 || port > 65535 {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
 		}
 		// Build a fresh request, including neither panel credentials nor
 		// forwarded headers. Do not follow redirects or use environment proxies.
@@ -156,11 +185,14 @@ func (g *JoinGateway) wrap(menu http.Handler) http.Handler {
 		}
 		resp, err := g.transport.RoundTrip(req)
 		if err != nil {
+			slog.Warn("Bedrock join upstream unavailable", "port", port)
 			w.WriteHeader(http.StatusBadGateway)
 			return
 		}
 		defer resp.Body.Close()
-		if time.Now().Before(g.until) {
+		if g.shared != nil {
+			slog.Info("shared join upstream", "port", port, "status", resp.StatusCode)
+		} else if time.Now().Before(g.until) {
 			slog.Info("join probe upstream", "method", r.Method, "port", port, "status", resp.StatusCode)
 		}
 		if ct := resp.Header.Get("Content-Type"); ct != "" {

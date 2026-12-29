@@ -46,6 +46,7 @@ type Player struct {
 // Status is a snapshot of a server for the web page.
 type Status struct {
 	HTTPSRoute HTTPSRoute `json:"-"`
+	StartedAt  time.Time  `json:"-"`
 	ID         string     `json:"id"`
 	Name       string     `json:"name"`
 	Type       string     `json:"type"`
@@ -226,7 +227,8 @@ func (s *Server) Status() Status {
 		Outside: s.meta.Outside, LANVisible: s.lanVisibleLocked(), LANShown: s.lanPort > 0 && s.state == StateRunning, HoldVersion: s.meta.HoldVersion, Hours: s.hoursStatusLocked(time.Now()),
 	}
 	if !s.isJava() && !s.isHytale() {
-		st.HTTPSRoute = s.m.opts.HTTPSRoutes[s.meta.ID]
+		st.HTTPSRoute = s.m.opts.bedrockRoute(s.meta.ID)
+		st.StartedAt = s.startedAt
 	}
 	if s.isJava() {
 		st.Build, st.MemoryMB = s.meta.Build, s.meta.MemoryMB
@@ -1156,7 +1158,7 @@ func (s *Server) applyPanelProperties(fresh bool) error {
 		}
 		ports += fmt.Sprintf(",%s:%d-%d:%d-%d", ip, first, last, first, last)
 	}
-	if route := s.m.opts.HTTPSRoutes[s.meta.ID]; route.Host != "" && route.AutoUDP {
+	if route := s.m.opts.bedrockRoute(s.meta.ID); route.Host != "" && route.AutoUDP {
 		// Let BDS choose ephemeral ports and advertise its own candidates.
 		// Remove active entries only, preserving Mojang's commented examples.
 		kept := p.lines[:0]

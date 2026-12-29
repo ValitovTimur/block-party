@@ -28,6 +28,7 @@ import (
 type Options struct {
 	// HTTPSRoutes is keyed by server ID and is immutable after startup.
 	HTTPSRoutes map[string]HTTPSRoute
+	SharedHTTPS HTTPSRoute
 	DataDir     string        // usually /data
 	DownloadAPI string        // Mojang's download list; DefaultDownloadAPI if empty
 	HTTPClient  *http.Client  // for downloads; a default if nil
@@ -455,6 +456,8 @@ func (m *Manager) Get(id string) (*Server, bool) {
 
 // Joinable is one of the panel's servers, for the console menu.
 type Joinable struct {
+	ID         string
+	StartedAt  time.Time
 	HTTPSRoute HTTPSRoute
 	Name       string
 	Port       int
@@ -493,7 +496,7 @@ func (m *Manager) Joinable() []Joinable {
 			}
 			running = st.ConsolesLive
 		}
-		j := Joinable{Name: st.Name, Port: st.Port, Running: running, Players: len(st.Players)}
+		j := Joinable{ID: st.ID, StartedAt: st.StartedAt, Name: st.Name, Port: st.Port, Running: running, Players: len(st.Players)}
 		if st.Type == TypeJava {
 			j.NetherNetPort = GeyserNetherNetPort(st.Port)
 			j.GeyserSignalingPort = s.GeyserSignalingPort()

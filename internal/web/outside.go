@@ -150,6 +150,7 @@ func (s *Server) checkOutside(w http.ResponseWriter, r *http.Request) {
 // serverOutsideView is what a server's page shows about friends outside.
 type serverOutsideView struct {
 	ExternalProxy bool   `json:"externalProxy,omitempty"`
+	SharedMenu    bool   `json:"sharedMenu,omitempty"`
 	AutoUDP       bool   `json:"autoUDP,omitempty"`
 	Open          bool   `json:"open"`    // marked open
 	Reached       bool   `json:"reached"` // and nothing stops it
@@ -197,6 +198,7 @@ func (s *Server) outsideView(srv *servers.Server, st outside.Status) serverOutsi
 		v.BedrockPort = servers.GeyserNetherNetPort(ss.Port)
 	} else if r := ss.HTTPSRoute; r.Host != "" && !v.Java && !v.Hytale {
 		v.ExternalProxy, v.AutoUDP = true, r.AutoUDP
+		v.SharedMenu = r.Shared
 		v.Address, v.BedrockPort = r.Host, r.Port
 	}
 	// The address consoles outside use as their DNS: where the address

@@ -89,18 +89,19 @@ type connectInput struct {
 // menu holds one console's menu state. Its methods run from the read loop and
 // from timers, so they hold mu.
 type menu struct {
-	mu        sync.Mutex
-	cfg       *Config
-	conn      *minecraft.Conn
-	l         *minecraft.Listener
-	log       *slog.Logger
-	store     *playerStore
-	key       string
-	gamertag  string
-	host      string // this container's address as the console should use it
-	outside   bool   // the console is joining from outside the house
-	connected time.Time
-	onFirst   func()
+	mu         sync.Mutex
+	cfg        *Config
+	conn       *minecraft.Conn
+	l          *minecraft.Listener
+	log        *slog.Logger
+	store      *playerStore
+	key        string
+	gamertag   string
+	host       string // this container's address as the console should use it
+	outside    bool   // the console is joining from outside the house
+	sharedOnly bool   // direct HTTPS list: only managed Bedrock worlds
+	connected  time.Time
+	onFirst    func()
 
 	shown   bool
 	actions []menuAction
@@ -137,7 +138,9 @@ func (m *menu) showMain(reason string, onlyFirst bool) {
 	if err != nil {
 		m.log.Error("could not read the server list", "error", err)
 	}
-	if m.outside {
+	if m.sharedOnly {
+		house = nil
+	} else if m.outside {
 		// Entries at home addresses can't be reached from outside.
 		kept := house[:0]
 		for _, h := range house {
@@ -164,8 +167,12 @@ func (m *menu) showMain(reason string, onlyFirst bool) {
 		house = kept
 		o := m.cfg.outside()
 		for _, p := range panel {
-			// Friends outside only see the servers open to them.
-			if m.outside && m.cfg.OutsideInfo != nil && (o.Open == nil || !o.Open(p.Port)) {
+			// The shared HTTPS endpoint explicitly publishes all managed
+			// Bedrock entries. Friends-tab sessions retain the outside filter.
+			if m.sharedOnly && p.Shared.ID == "" {
+				continue
+			}
+			if !m.sharedOnly && m.outside && m.cfg.OutsideInfo != nil && (o.Open == nil || !o.Open(p.Port)) {
 				continue
 			}
 			if p.Running {
@@ -174,12 +181,13 @@ func (m *menu) showMain(reason string, onlyFirst bool) {
 		}
 	}
 	var own []Server
-	if m.cfg.PlayerServers {
+	playerServers := m.cfg.PlayerServers && !m.sharedOnly
+	if playerServers {
 		if own, err = m.store.list(m.key); err != nil {
 			m.log.Error("could not read saved player servers", "error", err)
 		}
 	}
-	if len(house) == 0 && !m.cfg.PlayerServers {
+	if len(house) == 0 && !playerServers {
 		_ = m.l.Disconnect(m.conn, "No servers are running yet. Ask the owner to start one in the panel.")
 		return
 	}
@@ -198,7 +206,7 @@ func (m *menu) showMain(reason string, onlyFirst bool) {
 		form.Buttons = append(form.Buttons, formButton{Text: s.Name + "\n§8" + hostPort(s)})
 		m.actions = append(m.actions, menuAction{kind: actionJoin, server: s})
 	}
-	if m.cfg.PlayerServers {
+	if playerServers {
 		form.Buttons = append(form.Buttons, formButton{Text: "Connect to a server…"})
 		m.actions = append(m.actions, menuAction{kind: actionConnect})
 		if len(own) > 0 {
@@ -275,6 +283,9 @@ func (m *menu) showConfirm(s Server) {
 // handle deals with a form answer. It returns the server to send the console
 // to, if the player picked one.
 func (m *menu) handle(p *packet.ModalFormResponse) *Server {
+	if m.sharedOnly && p.FormID != formMain {
+		return nil
+	}
 	raw, ok := p.ResponseData.Value()
 	if !ok || string(raw) == "null" {
 		reason, _ := p.CancelReason.Value()
@@ -410,7 +421,7 @@ func hostPort(s Server) string {
 // up (26.70+ consoles need it): the home name at home, the outside name from
 // outside. Otherwise to host.
 func panelTarget(p PanelServer, host string, outside bool) Server {
-	s := Server{Name: p.Name, Address: host, Port: uint16(p.Port), NetherNetPort: uint16(p.NetherNetPort)}
+	s := Server{Name: p.Name, Address: host, Port: uint16(p.Port), NetherNetPort: uint16(p.NetherNetPort), shared: p.Shared}
 	name := p.HTTPSHost
 	if outside {
 		name = p.OutsideHTTPSHost

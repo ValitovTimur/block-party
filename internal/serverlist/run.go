@@ -93,7 +93,12 @@ func Run(ctx context.Context, cfg *Config) error {
 		if err != nil {
 			return fmt.Errorf("could not load the NetherNet identity key: %w", err)
 		}
-		handler := endpoint.HandlerConfig{Logger: slog.Default().With("src", "signaling")}.New()
+		logger := slog.Default().With("src", "signaling")
+		if cfg.JoinGateway != nil && cfg.JoinGateway.shared != nil {
+			// The endpoint library logs complete SDP offers on errors.
+			logger = slog.New(slog.DiscardHandler)
+		}
+		handler := endpoint.HandlerConfig{Logger: logger}.New()
 		if err := startSignaling(cfg, handler); err != nil {
 			return fmt.Errorf("NetherNet join endpoint could not start: %w", err)
 		}

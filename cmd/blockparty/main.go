@@ -81,13 +81,14 @@ func main() {
 	notifier := notify.New(notify.Options{DataDir: cfg.DataDir})
 	var off *offsite.Manager // set below; new backups are copied off-site
 
-	routes, err := servers.ParseHTTPSRoutes(os.Getenv("BEDROCK_HTTPS_ROUTES"), os.Getenv("BEDROCK_PROXY_AUTO_UDP"))
+	routes, shared, err := servers.ParseProxyMode(os.Getenv("BEDROCK_HTTPS_ROUTES"), os.Getenv("BEDROCK_SHARED_HTTPS"), os.Getenv("BEDROCK_PROXY_AUTO_UDP"))
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "setup problem:", err)
 		os.Exit(2)
 	}
 	mgr := servers.New(servers.Options{
 		HTTPSRoutes: routes,
+		SharedHTTPS: shared,
 		Notify:      notifier.Send,
 		BackupMade: func() {
 			if off != nil {
@@ -122,7 +123,22 @@ func main() {
 		slog.Error("could not read the servers folder", "error", err)
 		os.Exit(1)
 	}
-	if id := strings.TrimSpace(os.Getenv("BEDROCK_JOIN_GATEWAY")); id != "" {
+	if id := strings.TrimSpace(os.Getenv("BEDROCK_JOIN_GATEWAY")); shared.Shared {
+		if !cfg.NetherNet || cfg.AuthOff || id != "" || strings.TrimSpace(os.Getenv("BEDROCK_JOIN_PROBE_UNTIL")) != "" {
+			slog.Error("BEDROCK_SHARED_HTTPS requires NetherNet and authentication; unset BEDROCK_JOIN_GATEWAY and BEDROCK_JOIN_PROBE_UNTIL")
+			os.Exit(2)
+		}
+		cfg.JoinGateway = serverlist.NewSharedGateway(shared.Host, func(t serverlist.SharedTarget) bool {
+			s, ok := mgr.Get(t.ID)
+			if !ok || t.Port == cfg.ListPort {
+				return false
+			}
+			st := s.Status()
+			return st.State == servers.StateRunning && st.HTTPSRoute == shared &&
+				st.Port == t.Port && st.StartedAt == t.StartedAt
+		})
+		slog.Info("shared Bedrock menu enabled", "host", shared.Host, "port", shared.Port)
+	} else if id != "" {
 		route, ok := routes[id]
 		if !ok || !cfg.NetherNet {
 			slog.Error("BEDROCK_JOIN_GATEWAY requires a server ID in BEDROCK_HTTPS_ROUTES and NetherNet")
@@ -228,6 +244,9 @@ func main() {
 				// Split DNS can point the same host at a local or public proxy.
 				// Keep p.Port unchanged for player tracking and access checks.
 				p.HTTPSHost, p.OutsideHTTPSHost, p.HTTPSPort = r.Host, r.Host, r.Port
+				if r.Shared {
+					p.Shared = serverlist.SharedTarget{ID: j.ID, Port: j.Port, StartedAt: j.StartedAt}
+				}
 			} else if fp := servers.SignalingFrontPort(j.Port); (j.Bedrock || j.GeyserSignalingPort > 0) && front.Ready(fp) {
 				p.HTTPSHost, p.OutsideHTTPSHost, p.HTTPSPort = joins.Host(), joins.OutsideHost(), fp
 			}
@@ -339,7 +358,7 @@ func main() {
 	}
 
 	cfg.OnPick = func(gamertag, xuid string, verified bool, address string, port uint16) {
-		if len(routes) != 0 {
+		if len(routes) != 0 || shared.Shared {
 			for _, j := range mgr.Joinable() {
 				if j.Bedrock && j.Port == int(port) && address != "" && j.HTTPSRoute.Host == address {
 					mgr.NoteMenuPick(j.Port, gamertag, xuid, verified)

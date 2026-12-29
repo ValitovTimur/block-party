@@ -5,7 +5,51 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
+
+func TestSharedMenuFollowsManagedServers(t *testing.T) {
+	shared := HTTPSRoute{Host: "mc.example.org", Port: 443, AutoUDP: true, Shared: true}
+	m := New(Options{DataDir: t.TempDir(), SharedHTTPS: shared})
+	for i, id := range []string{"first", "second"} {
+		port := 19134 + 2*i
+		s := newServer(m, Meta{ID: id, Name: id, Type: TypeBedrock, Port: port, PortV6: port + 1})
+		s.state, s.startedAt = StateRunning, time.Now()
+		m.servers[id] = s
+		if err := os.MkdirAll(s.dir(), 0700); err != nil {
+			t.Fatal(err)
+		}
+		path := filepath.Join(s.dir(), "server.properties")
+		if err := os.WriteFile(path, []byte("server-udp-ports=1234\nonline-mode=true\nallow-list=true\n"), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.applyPanelProperties(false); err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(readFile(t, path), "server-udp-ports=") {
+			t.Fatal("did not inherit automatic UDP")
+		}
+		if len(m.Joinable()) != i+1 {
+			t.Fatal("world missing from live menu")
+		}
+	}
+	for _, j := range m.Joinable() {
+		if !j.Bedrock || !j.Running || j.HTTPSRoute != shared || j.StartedAt != m.servers[j.ID].startedAt {
+			t.Fatal("missing shared identity", j)
+		}
+	}
+	delete(m.servers, "first")
+	m.servers["second"].meta.Name = "renamed"
+	if got := m.Joinable(); len(got) != 1 || got[0].Name != "renamed" || got[0].ID != "second" {
+		t.Fatal("stale entries", got)
+	}
+	for _, kind := range []string{TypeJava, TypeHytale} {
+		s := newServer(m, Meta{ID: "other", Type: kind, Port: 25565})
+		if s.Status().HTTPSRoute.Host != "" {
+			t.Fatal("unexpected proxy", kind)
+		}
+	}
+}
 
 func TestProxyUDPAndMenu(t *testing.T) {
 	routes, err := ParseHTTPSRoutes("first=mc.example.org", "true")

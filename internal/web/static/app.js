@@ -3474,6 +3474,7 @@ function inviteText(v, name) {
     `  Server address: ${v.address}`, v.externalProxy && v.bedrockPort === 443
       ? "  Try the default port first. If that fails, set the port to 443."
       : `  Port: ${v.bedrockPort || v.port}`, "");
+  if (v.sharedMenu) lines.push(`  Pick "${name}" in the server list.`, "");
   lines.push("On an Xbox, PlayStation or Switch (they can't type an address):");
   if (v.xboxGamertag) {
     lines.push(`  1. In Minecraft, go to Play, then Friends, then Add Friend, and add ${v.xboxGamertag}.`,
@@ -3569,7 +3570,8 @@ function renderOverviewOutside(v, id) {
   if (v.externalProxy) {
     const status = !v.enabled ? "Friends outside is off." : v.open && v.reached
       ? "Listed for friends outside." : "Hidden from the outside server list.";
-    $("ov-outside-text").replaceChildren("External HTTPS proxy ", el("b", { class: "mono" }, `${v.address}:${v.bedrockPort}`),
+    $("ov-outside-text").replaceChildren(v.sharedMenu ? "Shared Bedrock menu " : "External HTTPS proxy ", el("b", { class: "mono" }, `${v.address}:${v.bedrockPort}`),
+      v.sharedMenu ? ". All running Bedrock servers appear on direct HTTPS joins. The following setting applies to the Friends tab" : "",
       ". ", status, v.autoUDP ? " BDS selects UDP ports." : " Fixed UDP range.",
       " Manage public access at the proxy. The server list switch cannot close that route.");
     if (!v.enabled) {

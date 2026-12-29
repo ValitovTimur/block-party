@@ -138,7 +138,7 @@ func serveSignalingPort(cfg *Config, ln net.Listener, port int, handler http.Han
 	h := logRequests(port, filterNames(cfg, handler))
 	if cfg.JoinGateway != nil && port == cfg.ListPort {
 		// The gateway has its own logging, without the client ID in the URL.
-		h = cfg.JoinGateway.wrap(h)
+		h = cfg.JoinGateway.wrapMenu(h, handler)
 	}
 	sniff := newSniffListener(ln)
 	plainL := &chanListener{ch: sniff.plain, closed: sniff.closed, addr: ln.Addr()}

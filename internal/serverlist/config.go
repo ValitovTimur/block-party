@@ -111,7 +111,7 @@ type Config struct {
 	OnPick func(gamertag, xuid string, verified bool, address string, port uint16)
 
 	// JoinGateway optionally forwards the configured proxy host's signaling
-	// to one existing BDS. LAN discovery and other hostnames stay on the menu.
+	// to a fixed BDS or to the world selected in the native menu.
 	JoinGateway *JoinGateway
 
 	MenuTitle string
@@ -147,6 +147,7 @@ type Server struct {
 	IconURL string `json:"iconUrl,omitempty"`
 	// NetherNetPort: see PanelServer (not read from servers.json).
 	NetherNetPort uint16 `json:"-"`
+	shared        SharedTarget
 }
 
 // defaultRedirectNames are the featured-server hostnames consoles look up.
@@ -409,6 +410,7 @@ func (c *Config) allowsNetherNet(host string) bool {
 // PanelServer is a server run by the panel. Only running ones are listed;
 // the others still hide entries of the same name from SERVERS_FILE.
 type PanelServer struct {
+	Shared  SharedTarget
 	Name    string
 	Port    int
 	Running bool

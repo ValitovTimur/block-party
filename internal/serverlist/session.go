@@ -54,10 +54,11 @@ func handleSession(cfg *Config, l *minecraft.Listener, conn *minecraft.Conn, tra
 		"gameVersion", client.GameVersion,
 		"joinedAddress", client.ServerAddress,
 	)
+	sharedOnly := transport == "NetherNet" && cfg.JoinGateway != nil && cfg.JoinGateway.shared != nil
 	if !cfg.AuthOff && !check.Verified {
 		log.Warn("could not verify this console's Xbox sign-in; letting it pick a server anyway (the game server checks sign-in itself)",
 			append([]any{"reason", check.How}, check.Token...)...)
-		if cfg.RequireSignIn {
+		if cfg.RequireSignIn || sharedOnly {
 			_ = l.Disconnect(conn, "Sign in to your Microsoft account to join.")
 			return
 		}
@@ -126,17 +127,18 @@ func handleSession(cfg *Config, l *minecraft.Listener, conn *minecraft.Conn, tra
 	log.Info("menu world loaded", "took", time.Since(connected).Round(100*time.Millisecond))
 
 	m := &menu{
-		cfg:       cfg,
-		conn:      conn,
-		l:         l,
-		log:       log,
-		store:     cfg.players,
-		key:       playerKey(ident.XUID, ident.DisplayName),
-		gamertag:  ident.DisplayName,
-		host:      transferHost(cfg, conn.RemoteAddr()),
-		outside:   fromOutside(conn.RemoteAddr()),
-		connected: connected,
-		onFirst:   func() { logTimeline("menu shown") },
+		cfg:        cfg,
+		conn:       conn,
+		l:          l,
+		log:        log,
+		store:      cfg.players,
+		key:        playerKey(ident.XUID, ident.DisplayName),
+		gamertag:   ident.DisplayName,
+		host:       transferHost(cfg, conn.RemoteAddr()),
+		outside:    fromOutside(conn.RemoteAddr()),
+		sharedOnly: sharedOnly,
+		connected:  connected,
+		onFirst:    func() { logTimeline("menu shown") },
 	}
 
 	// The console has spawned (StartGame waits for that), so show the menu
@@ -170,6 +172,14 @@ func handleSession(cfg *Config, l *minecraft.Listener, conn *minecraft.Conn, tra
 			port := target.Port
 			if strings.HasPrefix(transport, "NetherNet") && target.NetherNetPort != 0 {
 				port = target.NetherNetPort
+			}
+			if target.shared.ID != "" {
+				if transport == "RakNet" {
+					target.Address = m.host
+				} else if !cfg.JoinGateway.reserve(id, conn.RemoteAddr(), check, target.shared) {
+					_ = l.Disconnect(conn, "This selection is unavailable. Reopen the server list and try again.")
+					return
+				}
 			}
 			log.Info("player picked a server; sending the console there",
 				"server", target.Name, "address", target.Address, "port", port)
